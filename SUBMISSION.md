@@ -1,6 +1,6 @@
 **Submission Header:** Problem 1 – High-Precision Bond Pricing Engine
 **Candidate Name:** Harshawardhan Umasankar
-**Institution & Roll Identifier:** VIT | 23BCE1247
+**Institution & Roll Identifier:** VIT Chennai | 23BCE1247
 **GitHub Repository Link:** https://github.com/harshawardhan-u/High-Precision-Bond-Pricing-Engine
 **Target Commit Hash:** be43c4e091602abbd1bc1976bfbec551200d6ac6 (code freeze; the next commit only fills this header)
 
