@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bond Pricing Engine</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #ffffff; --ink: #14171c; --muted: #5d6673; --line: #e1e4e8;
+    --accent: #2457d6; --accent-ink: #ffffff; --good: #137a43; --bad: #b42318; --grid: #eef0f3;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0f1115; --panel: #171a20; --ink: #e8eaee; --muted: #9aa3af; --line: #2a2f38;
+            --accent: #6b8cff; --accent-ink: #0f1115; --good: #4cc38a; --bad: #ff7a6e; --grid: #222731; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); }
+  header { padding: 18px 28px; border-bottom: 1px solid var(--line); background: var(--panel); display: flex; align-items: baseline; gap: 14px; }
+  header h1 { font-size: 18px; margin: 0; letter-spacing: -0.01em; }
+  header span { color: var(--muted); font-size: 13px; }
+  main { display: grid; grid-template-columns: 360px 1fr; gap: 20px; padding: 20px 28px; max-width: 1400px; margin: 0 auto; }
+  @media (max-width: 960px) { main { grid-template-columns: 1fr; } }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; }
+  h2 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 0 0 12px; font-weight: 600; }
+  form { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; }
+  label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+  label.wide { grid-column: 1 / -1; }
+  input, select { font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 7px 8px; }
+  input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  fieldset { grid-column: 1 / -1; border: 0; border-top: 1px solid var(--line); margin: 6px 0 0; padding: 10px 0 0; display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; }
+  legend { font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 600; padding: 0 6px 0 0; }
+  button { grid-column: 1 / -1; font: inherit; font-weight: 600; background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 6px; padding: 10px; cursor: pointer; }
+  .right { display: grid; gap: 20px; align-content: start; }
+  .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+  @media (max-width: 700px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .kpi { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+  .kpi .k { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+  .kpi .v { font-size: 19px; font-variant-numeric: tabular-nums; margin-top: 2px; }
+  .kpi .s { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  #error { display: none; color: var(--bad); border-color: var(--bad); }
+  svg text { fill: var(--muted); font-size: 11px; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { text-align: right; padding: 6px 8px; border-bottom: 1px solid var(--line); font-size: 13px; }
+  th:first-child, td:first-child { text-align: left; }
+  th { color: var(--muted); font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; }
+  tr.paid td { color: var(--muted); }
+  tr.redemption td { font-weight: 600; }
+  .tag { font-size: 11px; padding: 1px 6px; border-radius: 10px; border: 1px solid var(--line); color: var(--muted); }
+  .tablewrap { max-height: 360px; overflow: auto; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Bond Pricing Engine</h1>
+  <span>Deterministic &middot; vectorised &middot; QuantLib-verified conventions</span>
+</header>
+<main>
+  <section>
+    <h2>Term sheet &amp; quote</h2>
+    <form id="f">
+      <label>Issue date<input name="issue_date" type="date" value="2024-01-15" required></label>
+      <label>Maturity date<input name="maturity_date" type="date" value="2034-01-15" required></label>
+      <label>Coupon (%)<input name="coupon_rate_pct" type="number" step="0.0001" value="7.18" required></label>
+      <label>Frequency<select name="frequency">
+        <option value="2" selected>Semi-annual</option><option value="1">Annual</option>
+        <option value="4">Quarterly</option><option value="12">Monthly</option><option value="0">Zero coupon</option></select></label>
+      <label>Day count<select name="day_count">
+        <option>30/360</option><option>30E/360</option><option>ACT/365F</option><option>ACT/360</option>
+        <option>ACT/ACT-ICMA</option><option>ACT/ACT-ISDA</option></select></label>
+      <label>Calendar<select name="calendar"><option>IN</option><option>WEEKENDS</option><option>NULL</option></select></label>
+      <label>Face value<input name="face_value" type="number" step="any" value="100000"></label>
+      <label>Ex-coupon days<input name="ex_coupon_days" type="number" min="0" max="60" value="0"></label>
+      <label>Payment convention<select name="payment_convention"><option value="F">Following</option><option value="MF">Mod. following</option><option value="P">Preceding</option><option value="U">Unadjusted</option></select></label>
+      <label>Maturity convention<select name="maturity_convention"><option value="U">Unadjusted</option><option value="P">Preceding</option><option value="F">Following</option></select></label>
+      <fieldset>
+        <legend>Market</legend>
+        <label>Settlement date<input name="settlement_date" type="date" value="2026-12-07" required></label>
+        <label>Yield basis<select name="yield_convention"><option value="BOND">Bond (street)</option><option value="XIRR">XIRR</option></select></label>
+        <label>Quote type<select name="quote_type"><option value="YIELD_PCT">Yield (%)</option><option value="CLEAN_PRICE">Clean price</option><option value="DIRTY_PRICE">Dirty price</option></select></label>
+        <label>Quote value<input name="value" type="number" step="any" value="7.05" required></label>
+        <label class="wide">Quantity (bonds)<input name="quantity" type="number" min="0" value="10"></label>
+      </fieldset>
+      <button type="submit">Price bond</button>
+    </form>
+  </section>
+  <div class="right">
+    <section id="error"></section>
+    <section>
+      <h2>Analytics</h2>
+      <div class="kpis" id="kpis"></div>
+    </section>
+    <section>
+      <h2>Price&ndash;yield curve (clean, &plusmn;300bp)</h2>
+      <svg id="chart" viewBox="0 0 760 260" width="100%" role="img" aria-label="Clean price against yield"></svg>
+    </section>
+    <section>
+      <h2>Cash-flow schedule (per 100 face)</h2>
+      <div class="tablewrap"><table id="cf"><thead><tr><th>Payment</th><th>Accrual start</th><th>Accrual end</th><th>Ex-date</th><th>Amount</th><th></th></tr></thead><tbody></tbody></table></div>
+    </section>
+  </div>
+</main>
+<script>
+const $ = (s) => document.querySelector(s);
+const fmt = (v, d = 6) => (v === null || v === undefined || Number.isNaN(v)) ? "—" : Number(v).toFixed(d);
+
+function kpi(label, value, sub) {
+  return `<div class="kpi"><div class="k">${label}</div><div class="v">${value}</div>${sub ? `<div class="s">${sub}</div>` : ""}</div>`;
+}
+
+function drawChart(points, current) {
+  const svg = $("#chart"), W = 760, H = 260, L = 56, R = 16, T = 12, B = 34;
+  const xs = points.map(p => p.ytm_pct), ys = points.map(p => p.clean_price);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const sx = v => L + (v - x0) / (x1 - x0 || 1) * (W - L - R);
+  const sy = v => H - B - (v - y0) / (y1 - y0 || 1) * (H - T - B);
+  let g = "";
+  for (let i = 0; i <= 4; i++) {
+    const yv = y0 + (y1 - y0) * i / 4, xv = x0 + (x1 - x0) * i / 4;
+    g += `<line x1="${L}" x2="${W - R}" y1="${sy(yv)}" y2="${sy(yv)}" stroke="var(--grid)"/>`;
+    g += `<text x="${L - 8}" y="${sy(yv) + 4}" text-anchor="end">${yv.toFixed(2)}</text>`;
+    g += `<text x="${sx(xv)}" y="${H - 12}" text-anchor="middle">${xv.toFixed(2)}%</text>`;
+  }
+  const path = points.map((p, i) => `${i ? "L" : "M"}${sx(p.ytm_pct).toFixed(1)},${sy(p.clean_price).toFixed(1)}`).join("");
+  g += `<path d="${path}" fill="none" stroke="var(--accent)" stroke-width="2"/>`;
+  g += `<circle cx="${sx(current.ytm_pct)}" cy="${sy(current.clean_price)}" r="4.5" fill="var(--accent)" stroke="var(--panel)" stroke-width="2"/>`;
+  g += `<text x="${sx(current.ytm_pct) + 8}" y="${sy(current.clean_price) - 8}">${current.clean_price.toFixed(4)} @ ${current.ytm_pct.toFixed(4)}%</text>`;
+  svg.innerHTML = g;
+}
+
+async function run(ev) {
+  if (ev) ev.preventDefault();
+  const fd = Object.fromEntries(new FormData($("#f")).entries());
+  const ts = {
+    bond_id: "UI", issue_date: fd.issue_date, maturity_date: fd.maturity_date,
+    coupon_rate_pct: +fd.coupon_rate_pct, frequency: +fd.frequency, day_count: fd.day_count,
+    calendar: fd.calendar, face_value: +fd.face_value, ex_coupon_days: +fd.ex_coupon_days,
+    payment_convention: fd.payment_convention, maturity_convention: fd.maturity_convention,
+  };
+  if (ts.frequency === 0) ts.coupon_rate_pct = 0;
+  const body = { term_sheet: ts, settlement_date: fd.settlement_date, quote_type: fd.quote_type,
+                 value: +fd.value, yield_convention: fd.yield_convention, quantity: +fd.quantity };
+  const res = await fetch("/v1/price", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const data = await res.json();
+  const err = $("#error");
+  if (!res.ok) {
+    const d = data.detail;
+    err.textContent = typeof d === "string" ? d : (d && d.error) ? `${d.error_code}: ${d.error}` : JSON.stringify(d);
+    err.style.display = "block";
+    return;
+  }
+  err.style.display = "none";
+  const r = data.result;
+  $("#kpis").innerHTML = [
+    kpi("Clean price", fmt(r.clean_price, 6), "per 100 face"),
+    kpi("Dirty price", fmt(r.dirty_price, 6), `accrued ${fmt(r.accrued_interest, 6)}`),
+    kpi("Yield to maturity", fmt(r.ytm_pct, 6) + "%", `${r.solver_iterations} solver iterations`),
+    kpi("Settlement amount", Number(data.settlement_amount).toLocaleString("en-IN", { minimumFractionDigits: 2 }), `${fd.quantity} &times; face ${(+fd.face_value).toLocaleString("en-IN")}`),
+    kpi("Modified duration", fmt(r.modified_duration, 4), `Macaulay ${fmt(r.macaulay_duration, 4)}`),
+    kpi("Convexity", fmt(r.convexity, 4)),
+    kpi("DV01", fmt(r.dv01, 6), "per 100 face, per bp"),
+    kpi("Price-yield elasticity", fmt(r.price_yield_elasticity, 4), "(dP/P)/(dy/y)"),
+  ].join("");
+  drawChart(data.price_yield_curve, { ytm_pct: r.ytm_pct, clean_price: r.clean_price });
+  $("#cf tbody").innerHTML = data.cashflows.map(c => `<tr class="${c.status}">
+      <td>${c.payment_date}</td><td>${c.accrual_start ?? ""}</td><td>${c.accrual_end ?? ""}</td>
+      <td>${c.ex_coupon_date ?? ""}</td><td>${fmt(c.amount_per_100, 6)}</td><td><span class="tag">${c.status}</span></td></tr>`).join("");
+}
+$("#f").addEventListener("submit", run);
+run();
+</script>
+</body>
+</html>
