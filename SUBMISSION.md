@@ -1,8 +1,8 @@
 **Submission Header:** Problem 1 – High-Precision Bond Pricing Engine
-**Candidate Name:** [Full Name]
-**Institution & Roll Identifier:** VIT | [Roll Number]
+**Candidate Name:** Harshawardhan Umasankar
+**Institution & Roll Identifier:** VIT | 23BCE1247
 **GitHub Repository Link:** https://github.com/harshawardhan-u/High-Precision-Bond-Pricing-Engine
-**Target Commit Hash:** [SHA]
+**Target Commit Hash:** be43c4e091602abbd1bc1976bfbec551200d6ac6 (code freeze; the next commit only fills this header)
 
 ## 1. Problem Definition
 Turn term sheets and market quotes into exact, reproducible prices and risk for a large universe with mixed conventions (day counts, stubs, month-end rolls, holidays, accrued interest, ex-coupon). It must reprice the whole book on every tick, and one bad record must never corrupt a batch. Elasticity is delivered twice: price–yield elasticity (−D_mod·y) and demand elasticity estimated from trades.
